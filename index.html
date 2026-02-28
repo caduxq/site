@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finanças Pro</title>
+
+<!-- PWA CONFIG -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Finanças Pro">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;
+}
+
+body{
+  background:#000;
+  color:#fff;
+  display:flex;
+  justify-content:center;
+  padding:40px 20px;
+  overflow-x:hidden;
+}
+
+canvas{
+  position:fixed;
+  top:0;
+  left:0;
+  z-index:-1;
+}
+
+.container{
+  width:100%;
+  max-width:420px;
+}
+
+.card{
+  background:rgba(20,20,20,0.85);
+  backdrop-filter:blur(20px);
+  padding:25px;
+  border-radius:22px;
+  margin-bottom:20px;
+  box-shadow:0 0 40px rgba(255,255,255,0.03);
+}
+
+h1{
+  font-size:22px;
+  font-weight:500;
+  margin-bottom:15px;
+  text-align:center;
+}
+
+.saldo{
+  font-size:34px;
+  font-weight:600;
+  text-align:center;
+  margin-bottom:10px;
+}
+
+.meta-bar{
+  height:8px;
+  background:#111;
+  border-radius:10px;
+  overflow:hidden;
+  margin-top:10px;
+}
+
+.meta-fill{
+  height:100%;
+  width:0%;
+  background:#fff;
+  transition:width .6s ease;
+}
+
+input,select{
+  width:100%;
+  padding:14px;
+  border-radius:14px;
+  border:none;
+  background:#1a1a1a;
+  color:#fff;
+  margin-bottom:12px;
+  font-size:14px;
+}
+
+button{
+  width:100%;
+  padding:14px;
+  border-radius:14px;
+  border:none;
+  background:#fff;
+  color:#000;
+  font-weight:600;
+  cursor:pointer;
+  transition:.3s;
+}
+
+button:hover{
+  opacity:.8;
+}
+
+.transaction{
+  display:flex;
+  justify-content:space-between;
+  padding:12px 0;
+  border-bottom:1px solid #111;
+  font-size:14px;
+}
+
+.meta-text{
+  text-align:center;
+  font-size:12px;
+  margin-top:8px;
+  opacity:.7;
+}
+
+footer{
+  text-align:center;
+  font-size:11px;
+  margin-top:20px;
+  opacity:.5;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="snow"></canvas>
+
+<div class="container">
+
+<div class="card">
+<h1>Saldo Atual</h1>
+<div class="saldo" id="saldo">R$ 0.00</div>
+
+<div class="meta-bar">
+<div class="meta-fill" id="barra"></div>
+</div>
+<div class="meta-text" id="metaTexto"></div>
+</div>
+
+<div class="card">
+<input type="text" id="descricao" placeholder="Descrição">
+<input type="number" id="valor" placeholder="Valor">
+<select id="tipo">
+<option value="ganho">Entrada</option>
+<option value="gasto">Saída</option>
+</select>
+<button onclick="adicionar()">Adicionar</button>
+</div>
+
+<div class="card">
+<h1>Transações</h1>
+<div id="lista"></div>
+</div>
+
+<div class="card">
+<input type="number" id="metaInput" placeholder="Definir meta">
+<button onclick="definirMeta()">Salvar Meta</button>
+</div>
+
+<footer>Finanças Pro — App Mode</footer>
+
+</div>
+
+<script>
+let dados = JSON.parse(localStorage.getItem("financas")) || [];
+let meta = parseFloat(localStorage.getItem("meta")) || 0;
+let saldoAtualAnimado = 0;
+
+function salvar(){
+  localStorage.setItem("financas",JSON.stringify(dados));
+}
+
+function salvarMeta(){
+  localStorage.setItem("meta",meta);
+}
+
+function adicionar(){
+  const desc = document.getElementById("descricao").value.trim();
+  const val = parseFloat(document.getElementById("valor").value);
+  const tipo = document.getElementById("tipo").value;
+
+  if(!desc || isNaN(val)) return;
+
+  dados.push({desc,val,tipo});
+  salvar();
+  atualizar();
+
+  document.getElementById("descricao").value="";
+  document.getElementById("valor").value="";
+}
+
+function definirMeta(){
+  const m = parseFloat(document.getElementById("metaInput").value);
+  if(isNaN(m)) return;
+  meta = m;
+  salvarMeta();
+  atualizar();
+}
+
+function animarSaldo(valorFinal){
+  const el = document.getElementById("saldo");
+  const diferenca = valorFinal - saldoAtualAnimado;
+  const passos = 30;
+  let contador = 0;
+
+  const anim = setInterval(()=>{
+    contador++;
+    saldoAtualAnimado += diferenca / passos;
+
+    if(contador >= passos){
+      saldoAtualAnimado = valorFinal;
+      clearInterval(anim);
+    }
+
+    el.innerText = "R$ " + saldoAtualAnimado.toFixed(2);
+  },15);
+}
+
+function atualizar(){
+  let saldo = 0;
+  const lista = document.getElementById("lista");
+  lista.innerHTML="";
+
+  dados.forEach(d=>{
+    if(d.tipo==="ganho"){
+      saldo += d.val;
+    } else {
+      saldo -= d.val;
+    }
+  });
+
+  animarSaldo(saldo);
+
+  dados.slice().reverse().forEach(d=>{
+    lista.innerHTML += `
+      <div class="transaction">
+        <span>${d.desc}</span>
+        <span>${d.tipo==="ganho"?"+":"-"} R$ ${d.val.toFixed(2)}</span>
+      </div>
+    `;
+  });
+
+  if(meta>0){
+    let p = (saldo/meta)*100;
+    if(p<0) p=0;
+    if(p>100) p=100;
+    document.getElementById("barra").style.width = p+"%";
+    document.getElementById("metaTexto").innerText =
+      "R$ "+saldo.toFixed(2)+" / R$ "+meta.toFixed(2);
+  }
+}
+
+atualizar();
+
+/* NEVE */
+const canvas=document.getElementById("snow");
+const ctx=canvas.getContext("2d");
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+let flakes=[];
+for(let i=0;i<120;i++){
+  flakes.push({
+    x:Math.random()*canvas.width,
+    y:Math.random()*canvas.height,
+    r:Math.random()*3+1,
+    d:Math.random()*1
+  });
+}
+
+function drawSnow(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="white";
+  ctx.beginPath();
+  flakes.forEach(f=>{
+    ctx.moveTo(f.x,f.y);
+    ctx.arc(f.x,f.y,f.r,0,Math.PI*2,true);
+  });
+  ctx.fill();
+  moveSnow();
+}
+
+function moveSnow(){
+  flakes.forEach(f=>{
+    f.y+=f.d+0.5;
+    if(f.y>canvas.height){
+      f.y=0;
+      f.x=Math.random()*canvas.width;
+    }
+  });
+}
+
+setInterval(drawSnow,33);
+</script>
+
+</body>
+</html>
